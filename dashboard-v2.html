@@ -73,7 +73,7 @@ async function saveReview(){
   const {data:{session}}=await db.auth.getSession();if(!session)throw Error('Session expired. Sign in again.');
   const response=await fetch(SUPABASE_URL+'/functions/v1/ap-invoice-review',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({action:'save',extraction_id:activeExtractionId,extracted_data:values})});
   const result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.error||'Could not save review');
-  activeExtractionData=result.review.extracted_data;el('reviewMessage').textContent='Human review saved at '+new Date(result.review.reviewed_at).toLocaleString('en-IN')+'. Invoice approval and accounting posting have not occurred.';
+  activeExtractionId=result.review.id;activeExtractionData=result.review.extracted_data;el('reviewMessage').textContent='Human review saved at '+new Date(result.review.reviewed_at).toLocaleString('en-IN')+'. Invoice approval and accounting posting have not occurred.';
  }catch(e){el('reviewMessage').textContent=e.message}
  finally{btn.disabled=false;btn.textContent='Save human review'}
 }
