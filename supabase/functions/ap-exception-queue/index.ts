@@ -22,19 +22,9 @@ Deno.serve(async(req:Request)=>{
   if(body.action==="update"){
    const exceptionId=String(body.exception_id??"");const nextStatus=String(body.status??"");
    if(!exceptionId||!["open","in_review","resolved","dismissed"].includes(nextStatus))return reply({error:"exception_id and a supported status are required"},400);
-   const {data:current,error:readError}=await db.from("exception_cases").select("id,organisation_id,client_id,status,assigned_to").eq("id",exceptionId).single();
-   if(readError||!current)return reply({error:"Exception not found or access denied"},404);
-   const {data:updated,error:updateError}=await db.from("exception_cases").update({
-    status:nextStatus,resolved_at:["resolved","dismissed"].includes(nextStatus)?new Date().toISOString():null
-   }).eq("id",exceptionId).select("id,status,resolved_at").single();
-   if(updateError||!updated)return reply({error:"Could not update exception"},403);
-   const {error:eventError}=await db.from("exception_events").insert({
-    organisation_id:current.organisation_id,client_id:current.client_id,exception_case_id:current.id,
-    actor_id:auth.user.id,event_type:"status_changed",
-    details:{from_status:current.status,to_status:nextStatus}
-   });
-   if(eventError)return reply({error:"Status changed, but event history could not be recorded. Contact an administrator."},500);
-   return reply({exception:updated,message:"Exception status updated and event recorded."});
+   const {data:updated,error:updateError}=await db.rpc("update_ap_exception_status",{p_exception_id:exceptionId,p_status:nextStatus});
+   if(updateError||!updated?.length)return reply({error:"Could not update exception or record its event"},403);
+   return reply({exception:updated[0],message:"Exception status and event history were updated atomically."});
   }
   return reply({error:"action must be list or update"},400);
  }catch(error){console.error("ap-exception-queue",error);return reply({error:error instanceof Error?error.message:"Exception request failed"},400);}
