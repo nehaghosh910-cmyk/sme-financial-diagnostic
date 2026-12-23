@@ -21,9 +21,12 @@ Deno.serve(async(req:Request)=>{
    const ids=(requests??[]).map(x=>x.id);
    let decisions=[];
    if(ids.length){const result=await db.from("approval_decisions").select("id,approval_request_id,approver_id,decision,comments,decided_at").in("approval_request_id",ids).order("decided_at",{ascending:true});if(result.error)return reply({error:"Could not load approval history"},403);decisions=result.data??[];}
-   const billIds=[...new Set((requests??[]).map(x=>x.bill_id))];
-   let bills=[];
-   if(billIds.length){const result=await db.from("bills").select("id,bill_number,bill_date,currency,total_amount,status,vendor_id").in("id",billIds);if(result.error)return reply({error:"Could not load bill summaries"},403);bills=result.data??[];}
+   // Load recent bills for this client, not only bills already attached to requests.
+   // This keeps unsubmitted draft bills available in the approval dropdown.
+   const billResult=await db.from("bills").select("id,bill_number,bill_date,currency,total_amount,status,vendor_id")
+    .eq("client_id",clientId).order("created_at",{ascending:false}).limit(100);
+   if(billResult.error)return reply({error:"Could not load bill summaries"},403);
+   const bills=billResult.data??[];
    return reply({requests:requests??[],decisions,bills});
   }
   if(body.action==="submit"){
