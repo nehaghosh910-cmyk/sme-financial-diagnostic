@@ -12,6 +12,12 @@ Deno.serve(async(req:Request)=>{
  const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user)return reply({error:"Invalid session"},401);
  try{
   const body=await req.json();
+  if(body.action==="list_policies"){
+   const clientId=String(body.client_id??"");if(!clientId)return reply({error:"client_id is required"},400);
+   const {data:policies,error}=await db.from("approval_policies").select("id,policy_name,policy_version,currency,minimum_amount,maximum_amount,required_approvals,active,rules").eq("client_id",clientId).order("policy_name").order("policy_version",{ascending:false});
+   if(error)return reply({error:"Could not load approval policies"},403);
+   return reply({policies:policies??[]});
+  }
   if(body.action==="create_policy"){
    const clientId=String(body.client_id??""),policyName=String(body.policy_name??"").trim(),currency=String(body.currency??"INR").trim().toUpperCase();
    const minimum=Number(body.minimum_amount??0),maximum=body.maximum_amount===null||body.maximum_amount===""?null:Number(body.maximum_amount),required=Number(body.required_approvals??1);
