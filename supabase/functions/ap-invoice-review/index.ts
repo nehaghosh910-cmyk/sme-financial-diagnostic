@@ -51,12 +51,8 @@ Deno.serve(async(req:Request)=>{
     extraction_version:existing.extraction_version+1,status:"accepted",extracted_data:cleaned,
     field_confidence:existing.field_confidence??{},
     source_evidence:{...(existing.source_evidence??{}),human_review:{based_on_extraction_id:existing.id,original_extraction_version:existing.extraction_version,reviewer_id:auth.user.id,reviewed_at:reviewedAt}},
-    model_name:"human_review"
+    model_name:"human_review",reviewed_by:auth.user.id,reviewed_at:reviewedAt
    }).select("id,document_id,extraction_version,status,extracted_data,reviewed_by,reviewed_at").single();
-   if(saved&&!saveError){
-    await db.from("invoice_extractions").update({reviewed_by:auth.user.id,reviewed_at:reviewedAt}).eq("id",saved.id);
-    saved.reviewed_by=auth.user.id;saved.reviewed_at=reviewedAt;
-   }
    if(saveError||!saved) return reply({error:"Could not save review; check access and try again"},403);
    await db.from("documents").update({processing_status:"reviewed"}).eq("id",existing.document_id);
    return reply({status:"accepted",review:saved,message:"Human review saved. This does not approve the invoice or create/post an accounting entry."});
