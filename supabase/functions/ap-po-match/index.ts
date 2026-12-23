@@ -73,12 +73,22 @@ Deno.serve(async(req:Request)=>{
   if(matchError) throw matchError;
   let exception=null;
   if(variances.length){
-   const {data:ex,error:exError}=await db.from("exception_cases").insert({
-    organisation_id:bill.organisation_id,client_id:bill.client_id,bill_id:billId,category:"purchase_order_match",
-    reason_code:variances[0].code,severity:variances.some(v=>v.severity==="high")?"high":"medium",
-    status:"open",details:{match_id:match.id,variances,po_number:po.po_number}
-   }).select().single();
-   if(exError) throw exError; exception=ex;
+   const severity=variances.some(v=>v.severity==="high")?"high":"medium";
+   const {data:existing,error:lookupError}=await db.from("exception_cases").select("id")
+    .eq("bill_id",billId).eq("category","purchase_order_match").eq("status","open").limit(1).maybeSingle();
+   if(lookupError) throw lookupError;
+   if(existing){
+    const {data:updated,error:updateError}=await db.from("exception_cases").update({
+     reason_code:variances[0].code,severity,details:{match_id:match.id,variances,po_number:po.po_number,refreshed_at:new Date().toISOString()}
+    }).eq("id",existing.id).select().single();
+    if(updateError) throw updateError; exception=updated;
+   } else {
+    const {data:created,error:createError}=await db.from("exception_cases").insert({
+     organisation_id:bill.organisation_id,client_id:bill.client_id,bill_id:billId,category:"purchase_order_match",
+     reason_code:variances[0].code,severity,status:"open",details:{match_id:match.id,variances,po_number:po.po_number}
+    }).select().single();
+    if(createError) throw createError; exception=created;
+   }
   }
   return json({match,exception,summary,message:variances.length?"Variances found; invoice requires human review.":"Two-way/three-way checks passed. This is a match result only; it does not approve or post the bill."},201);
  } catch(error) {
