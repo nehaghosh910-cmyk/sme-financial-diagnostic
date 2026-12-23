@@ -128,3 +128,17 @@ Grounded Q&A and explanations, citations to source records, evaluation suite, se
 ## Current implementation constraint
 
 The connected Supabase project reported status INACTIVE during discovery on 2026-12-23. Database schema inspection and live API verification therefore remain blocked until the project is restored. No live schema changes or production financial operations should be attempted before that check succeeds.
+
+
+## Draft journal preparation — implementation update
+
+The AP accounting preparation layer now includes:
+
+- `ap_account_mappings` for the organisation's accounts-payable control liability account and optional input-tax asset account.
+- Owner-only mapping changes, membership-scoped reads, and a composite foreign key that prevents an account mapping from pointing across client or organisation boundaries.
+- `prepare_ap_journal_draft(p_bill_id)`, an authenticated, SECURITY INVOKER RPC. It requires an approved bill and approved approval request, an open accounting period covering the invoice date, mapped bill lines, valid active ledger accounts, and reconciled invoice subtotal, tax, and total.
+- Draft journal entries are created with debit and credit lines; they are not posted. A unique source index prevents more than one bill-origin journal per bill.
+- Tax is calculated from `quantity × unit_price × tax_rate / 100`. If the stored tax rate convention or invoice totals do not reconcile, the RPC stops and requests human review rather than guessing.
+- The authenticated `ap-journal-draft` Edge Function exposes account listing, account mapping and draft preparation. The dashboard has corresponding controls and journal preview.
+
+Operational status: migrations applied; Edge Function deployed with JWT verification; dashboard and function source committed to `feature/finance-dashboard-v2`. End-to-end tests using synthetic invoices, including tax-rate conventions, account mapping failures, closed periods, duplicate requests and tenant isolation, remain outstanding. No automatic journal posting or payment execution is enabled.
