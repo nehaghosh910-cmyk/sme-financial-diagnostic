@@ -35,7 +35,7 @@ Deno.serve(async(req:Request)=>{
    if(journalId){
     const [j,l]=await Promise.all([
      db.from("journal_entries").select("id,journal_number,entry_date,description,status").eq("id",journalId).single(),
-     db.from("journal_lines").select("id,description,debit,credit,chart_of_accounts(account_code,account_name)").eq("journal_entry_id",journalId).order("created_at")
+     db.from("journal_lines").select("id,description,debit,credit,chart_of_accounts(account_code,account_name)").eq("journal_entry_id",journalId)
     ]);
     if(j.error||l.error)return reply({error:"Draft created but could not reload journal details"},500);
     journal=j.data;lines=l.data??[];
